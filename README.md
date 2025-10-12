@@ -3,7 +3,7 @@
 </p>
 
 
-# Google One Tap Auth in Strapi
+# 🛡️ Google One Tap Auth in Strapi
 
 Google auth with token helps you to easily create google authentication available for your users using Sign In With Google button.
 It uses the official google-auth-library library to execute the actions and verify the token. You can get it working in seconds 🫰.
@@ -70,7 +70,7 @@ export default () => ({
 
 ![How to add google client id](https://github.com/kirwako/strapi-google-auth-with-token/blob/main/screenshots/add-google-client-id.png)
 
-# How to use
+# ❓ How to use
 
 ### Get User jwt token and user data
 
@@ -84,10 +84,10 @@ export default () => ({
     }
 ```
 
-# Report Bugs/Issues
+# 🐞 Report Bugs/Issues
 Any bugs/issues you may face can be submitted as issues in the Github repo.
 
-# Support
+# 🎗️ Support
 ### I am very Happy 😀 about every coffee!
 
 <a href="https://bit.ly/media-prefix-strapi-plugin" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="41" width="174"></a>
