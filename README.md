@@ -9,6 +9,7 @@ Google auth with token helps you to easily create google authentication availabl
 It uses the official google-auth-library library to execute the actions and verify the token. You can get it working in seconds 🫰.
 
 > Google make one Tap authentication for smooth authentication by only one click, no need for redirection url
+
 ![Google one Tap Example](https://github.com/kirwako/strapi-google-auth-with-token/blob/main/screenshots/google-auth-one-tap.png)
 
 # Features
