@@ -68,7 +68,7 @@ export default () => ({
 3. Go to [Credentials](https://console.cloud.google.com/apis/credentials), click create credentials -> OAuth Client ID
 4. Put the CLIENT_ID in the [Strapi Content Management page > Google Credential](http://localhost:1337/admin/content-manager/single-types/plugin::strapi-google-auth-with-token.google-credential), and save it.
 
-![How to add google client id](https://github.com/kirwako/strapi-google-auth-with-token/blob/main/screenshots/google-auth-one-tap.png)
+![How to add google client id](https://github.com/kirwako/strapi-google-auth-with-token/blob/main/screenshots/add-google-client-id.png)
 
 # How to use
 
