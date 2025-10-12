@@ -1,0 +1,218 @@
+import { OAuth2Client } from "google-auth-library";
+const bootstrap = ({ strapi }) => {
+};
+const destroy = ({ strapi }) => {
+};
+const register = ({ strapi }) => {
+};
+const config = {
+  default: {},
+  validator() {
+  }
+};
+const kind = "singleType";
+const collectionName = "google_credentials";
+const info = {
+  singularName: "google-credential",
+  pluralName: "google-credentials",
+  displayName: "Google Credential",
+  description: ""
+};
+const options = {
+  draftAndPublish: false
+};
+const pluginOptions = {};
+const attributes = {
+  client_id: {
+    type: "string",
+    required: true,
+    unique: true
+  }
+};
+const googleCredentialSchema = {
+  kind,
+  collectionName,
+  info,
+  options,
+  pluginOptions,
+  attributes
+};
+const contentTypes = {
+  "google-credential": {
+    schema: googleCredentialSchema
+  }
+};
+const googleServiceName = "googleService";
+const googleAuthPluginName$1 = "strapi-google-auth-with-token";
+const googleController = ({ strapi }) => ({
+  async auth(ctx) {
+    try {
+      const res = await strapi.plugin(googleAuthPluginName$1).service(googleServiceName).auth(ctx.request.body);
+      ctx.body = res;
+    } catch (error) {
+      console.error(error);
+      ctx.badRequest(error);
+    }
+  }
+});
+const controllers = {
+  googleController
+};
+const middlewares = {};
+const policies = {};
+const contentAPIRoutes = [
+  {
+    method: "POST",
+    path: "/auth",
+    handler: "googleController.auth",
+    config: {
+      auth: false
+    }
+  }
+];
+const routes = {
+  "content-api": {
+    type: "content-api",
+    routes: contentAPIRoutes
+  }
+};
+const fs = require("fs");
+const rootDir = process.cwd();
+const mime = require("mime-types");
+const stream = require("stream");
+const promisify = require("util").promisify;
+const axios = require("axios");
+const googleAuthPluginName = "plugin::strapi-google-auth-with-token";
+const googleCredentialEntityService = `${googleAuthPluginName}.google-credential`;
+const AUTHENTICATED_ROLE_ID = 1;
+const sanitizeUser = async (strapi, user) => {
+  const sanitizedUser = await strapi.contentAPI.sanitize.output(
+    user,
+    strapi.getModel("plugin::users-permissions.user")
+  );
+  if (Array.isArray(sanitizedUser)) {
+    return sanitizedUser[0];
+  }
+  return sanitizedUser;
+};
+const googleService = ({ strapi }) => ({
+  async getGoogleCredentials() {
+    let data = await strapi.entityService?.findMany(googleCredentialEntityService);
+    return data;
+  },
+  async auth(body) {
+    if (!body || !body.token) {
+      throw new Error("token is required");
+    }
+    let ticket;
+    let credentials = await this.getGoogleCredentials();
+    if (!credentials) {
+      throw new Error("Google credentials not found");
+    }
+    try {
+      const client = new OAuth2Client(credentials.client_id);
+      ticket = await client.verifyIdToken({
+        idToken: body.token,
+        audience: [credentials.client_id]
+      });
+    } catch (e) {
+      throw new Error(
+        "Error with invalid token or invalid Google client ID please try again later"
+      );
+    }
+    const payload = ticket.getPayload();
+    if (!payload) {
+      throw new Error("Error connecting to google please try again");
+    }
+    const { email, given_name, picture, family_name } = payload;
+    const username = email.split("@")[0];
+    if (!strapi.entityService) {
+      throw new Error("Strapi entity service not found");
+    }
+    const { fullNameField, firstNameField, lastNameField, pictureField } = strapi.config.get(googleAuthPluginName);
+    let authUser = await strapi.documents("plugin::users-permissions.user").findMany({
+      filters: {
+        email
+      },
+      populate: pictureField ? {
+        [pictureField]: true
+      } : void 0
+    });
+    if (!authUser || !authUser.length) {
+      let userPicture = null;
+      if (pictureField && picture && picture.length > 0) {
+        try {
+          const response = await axios.get(picture, {
+            responseType: "stream"
+          });
+          const contentType = response.headers["content-type"];
+          const extension = mime.extension(contentType);
+          const fileName = `${username}.${extension}`;
+          let filePath = `${rootDir}/public/uploads/${fileName}`;
+          const file = fs.createWriteStream(filePath);
+          const finished = promisify(stream.finished);
+          response.data.pipe(file);
+          await finished(file);
+          const mimeType = mime.lookup(filePath);
+          userPicture = await strapi.plugins.upload.services.upload.upload({
+            data: {},
+            files: {
+              filepath: filePath,
+              originalFilename: fileName,
+              mimetype: mimeType
+            }
+          });
+          fs.unlinkSync(filePath);
+          const addedFields = {
+            [fullNameField]: `${given_name} ${family_name}`,
+            [firstNameField]: given_name,
+            [lastNameField]: family_name,
+            [pictureField]: userPicture
+          };
+          const createdUser = await strapi.documents("plugin::users-permissions.user").create({
+            data: {
+              email,
+              username,
+              confirmed: true,
+              blocked: false,
+              role: AUTHENTICATED_ROLE_ID,
+              provider: "google",
+              ...addedFields
+            },
+            populate: pictureField ? {
+              [pictureField]: true
+            } : void 0
+          });
+          authUser = [createdUser];
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+    const sanitizedUser = await sanitizeUser(strapi, authUser);
+    return {
+      jwt: strapi.plugins["users-permissions"].services.jwt.issue({
+        id: sanitizedUser.id
+      }),
+      user: sanitizedUser
+    };
+  }
+});
+const services = {
+  googleService
+};
+const index = {
+  register,
+  bootstrap,
+  destroy,
+  config,
+  controllers,
+  routes,
+  services,
+  contentTypes,
+  policies,
+  middlewares
+};
+export {
+  index as default
+};
