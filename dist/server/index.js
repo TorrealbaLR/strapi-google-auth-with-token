@@ -77,6 +77,7 @@ const routes = {
     routes: contentAPIRoutes
   }
 };
+const DEFAULT_PICTURE_FOLDER_NAME = "profiles";
 const fs = require("fs");
 const rootDir = process.cwd();
 const mime = require("mime-types");
@@ -130,7 +131,7 @@ const googleService = ({ strapi }) => ({
     if (!strapi.entityService) {
       throw new Error("Strapi entity service not found");
     }
-    const { fullNameField, firstNameField, lastNameField, pictureField } = strapi.config.get(googleAuthPluginName);
+    const { fullNameField, firstNameField, lastNameField, pictureField, pictureFolderName } = strapi.config.get(googleAuthPluginName);
     let authUser = await strapi.documents("plugin::users-permissions.user").findMany({
       filters: {
         email
@@ -155,8 +156,24 @@ const googleService = ({ strapi }) => ({
           response.data.pipe(file);
           await finished(file);
           const mimeType = mime.lookup(filePath);
+          const profilesFolderName = pictureFolderName || DEFAULT_PICTURE_FOLDER_NAME;
+          let profilesFolder = await strapi.query("plugin::upload.folder").findOne({
+            where: {
+              name: profilesFolderName
+            }
+          });
+          if (!profilesFolder) {
+            profilesFolder = await strapi.query("plugin::upload.folder").create({
+              data: {
+                name: profilesFolderName,
+                path: `/${profilesFolderName}`
+              }
+            });
+          }
           userPicture = await strapi.plugins.upload.services.upload.upload({
-            data: {},
+            data: {
+              fileInfo: { name: fileName, folder: profilesFolder.id }
+            },
             files: {
               filepath: filePath,
               originalFilename: fileName,

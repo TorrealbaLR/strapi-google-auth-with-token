@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { OAuth2Client } from 'google-auth-library';
+import { DEFAULT_PICTURE_FOLDER_NAME } from '../constants';
 const fs = require('fs');
 const rootDir = process.cwd();
 const mime = require('mime-types'); //used to detect file's mime type
@@ -14,147 +15,170 @@ export const googleCredentialEntityService = `${googleAuthPluginName}.google-cre
 export const AUTHENTICATED_ROLE_ID = 1;
 
 export const sanitizeUser = async (strapi: Core.Strapi, user: any) => {
-  const sanitizedUser = await strapi.contentAPI.sanitize.output(
-    user,
-    strapi.getModel('plugin::users-permissions.user')
-  );
+	const sanitizedUser = await strapi.contentAPI.sanitize.output(
+		user,
+		strapi.getModel('plugin::users-permissions.user')
+	);
 
-  if (Array.isArray(sanitizedUser)) {
-    return sanitizedUser[0];
-  }
+	if (Array.isArray(sanitizedUser)) {
+		return sanitizedUser[0];
+	}
 
-  return sanitizedUser;
+	return sanitizedUser;
 };
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
-  async getGoogleCredentials() {
-    let data = await strapi.entityService?.findMany(googleCredentialEntityService);
-    return data;
-  },
+	async getGoogleCredentials() {
+		let data = await strapi.entityService?.findMany(googleCredentialEntityService);
+		return data;
+	},
 
-  async auth(body: { token: string }) {
-    if (!body || !body.token) {
-      throw new Error('token is required');
-    }
+	async auth(body: { token: string }) {
+		if (!body || !body.token) {
+			throw new Error('token is required');
+		}
 
-    let ticket;
-    let credentials: any = await this.getGoogleCredentials();
-    if (!credentials) {
-      throw new Error('Google credentials not found');
-    }
-    try {
-      const client = new OAuth2Client(credentials.client_id);
-      ticket = await client.verifyIdToken({
-        idToken: body.token,
-        audience: [credentials.client_id],
-      });
-    } catch (e) {
-      throw new Error(
-        'Error with invalid token or invalid Google client ID please try again later'
-      );
-    }
+		let ticket;
+		let credentials: any = await this.getGoogleCredentials();
+		if (!credentials) {
+			throw new Error('Google credentials not found');
+		}
+		try {
+			const client = new OAuth2Client(credentials.client_id);
+			ticket = await client.verifyIdToken({
+				idToken: body.token,
+				audience: [credentials.client_id],
+			});
+		} catch (e) {
+			throw new Error(
+				'Error with invalid token or invalid Google client ID please try again later'
+			);
+		}
 
-    const payload = ticket.getPayload();
+		const payload = ticket.getPayload();
 
-    if (!payload) {
-      throw new Error('Error connecting to google please try again');
-    }
+		if (!payload) {
+			throw new Error('Error connecting to google please try again');
+		}
 
-    const { email, given_name, picture, family_name } = payload;
-    const username = email.split('@')[0];
+		const { email, given_name, picture, family_name } = payload;
+		const username = email.split('@')[0];
 
-    if (!strapi.entityService) {
-      throw new Error('Strapi entity service not found');
-    }
+		if (!strapi.entityService) {
+			throw new Error('Strapi entity service not found');
+		}
 
-    const { fullNameField, firstNameField, lastNameField, pictureField } =
-      strapi.config.get(googleAuthPluginName) as {
-        fullNameField?: string;
-        firstNameField?: string;
-        middleNameField?: string;
-        lastNameField?: string;
-        pictureField?: string;
-      };
+		const { fullNameField, firstNameField, lastNameField, pictureField, pictureFolderName } =
+			strapi.config.get(googleAuthPluginName) as {
+				fullNameField?: string;
+				firstNameField?: string;
+				middleNameField?: string;
+				lastNameField?: string;
+				pictureField?: string;
+				pictureFolderName?: string;
+			};
 
-    let authUser = await strapi.documents('plugin::users-permissions.user').findMany({
-      filters: {
-        email,
-      },
-      populate: pictureField ? {
-        [pictureField]: true,
-      } : undefined,
-    });
+		let authUser = await strapi.documents('plugin::users-permissions.user').findMany({
+			filters: {
+				email,
+			},
+			populate: pictureField
+				? {
+						[pictureField]: true,
+					}
+				: undefined,
+		});
 
-    if (!authUser || !authUser.length) {
-      let userPicture = null;
+		if (!authUser || !authUser.length) {
+			let userPicture = null;
 
-      if (pictureField && picture && picture.length > 0) {
-        try {
+			if (pictureField && picture && picture.length > 0) {
+				try {
+					const response = await axios.get(picture, {
+						responseType: 'stream',
+					});
 
-          const response = await axios.get(picture, {
-            responseType: 'stream',
-          });
+					const contentType = response.headers['content-type'];
+					const extension = mime.extension(contentType);
 
-          const contentType = response.headers['content-type'];
-          const extension = mime.extension(contentType);
+					const fileName = `${username}.${extension}`;
+					let filePath = `${rootDir}/public/uploads/${fileName}`;
 
-          const fileName = `${username}.${extension}`;
-          let filePath = `${rootDir}/public/uploads/${fileName}`;
+					const file = fs.createWriteStream(filePath);
+					const finished = promisify(stream.finished);
+					response.data.pipe(file);
+					await finished(file);
 
-          const file = fs.createWriteStream(filePath);
-          const finished = promisify(stream.finished);
-          response.data.pipe(file);
-          await finished(file);
+					const mimeType = mime.lookup(filePath);
 
-          const mimeType = mime.lookup(filePath);
+					const profilesFolderName = pictureFolderName || DEFAULT_PICTURE_FOLDER_NAME;
+					let profilesFolder = await strapi.query('plugin::upload.folder').findOne({
+						where: {
+							name: profilesFolderName,
+						},
+					});
 
-          userPicture = await strapi.plugins.upload.services.upload.upload({
-            data: {},
-            files: {
-              filepath: filePath,
-              originalFilename: fileName,
-              mimetype: mimeType,
-            },
-          });
+					// if the folder does not exist, create it
+					if (!profilesFolder) {
+						profilesFolder = await strapi.query('plugin::upload.folder').create({
+							data: {
+								name: profilesFolderName,
+								path: `/${profilesFolderName}`,
+							},
+						});
+					}
 
-          fs.unlinkSync(filePath);
-          const addedFields = {
-            [fullNameField]: `${given_name} ${family_name}`,
-            [firstNameField]: given_name,
-            [lastNameField]: family_name,
-            [pictureField]: userPicture,
-          };
+					userPicture = await strapi.plugins.upload.services.upload.upload({
+						data: {
+							fileInfo: { name: fileName, folder: profilesFolder.id },
+						},
+						files: {
+							filepath: filePath,
+							originalFilename: fileName,
+							mimetype: mimeType,
+						},
+					});
 
-          const createdUser = await strapi.documents('plugin::users-permissions.user').create({
-            data: {
-              email,
-              username: username,
-              confirmed: true,
-              blocked: false,
-              role: AUTHENTICATED_ROLE_ID,
-              provider: 'google',
-              ...addedFields,
-            } as any,
-            populate: pictureField ? {
-              [pictureField]: true,
-            } : undefined,
-          });
+					fs.unlinkSync(filePath);
+					const addedFields = {
+						[fullNameField]: `${given_name} ${family_name}`,
+						[firstNameField]: given_name,
+						[lastNameField]: family_name,
+						[pictureField]: userPicture,
+					};
 
-          // because the authUser is an array
-          authUser = [createdUser];
-        } catch (e) {
-          console.error(e);
-        }
-      }
-    }
+					const createdUser = await strapi.documents('plugin::users-permissions.user').create({
+						data: {
+							email,
+							username: username,
+							confirmed: true,
+							blocked: false,
+							role: AUTHENTICATED_ROLE_ID,
+							provider: 'google',
+							...addedFields,
+						} as any,
+						populate: pictureField
+							? {
+									[pictureField]: true,
+								}
+							: undefined,
+					});
 
-    const sanitizedUser = await sanitizeUser(strapi, authUser);
+					// because the authUser is an array
+					authUser = [createdUser];
+				} catch (e) {
+					console.error(e);
+				}
+			}
+		}
 
-    return {
-      jwt: strapi.plugins['users-permissions'].services.jwt.issue({
-        id: sanitizedUser.id,
-      }),
-      user: sanitizedUser,
-    };
-  },
+		const sanitizedUser = await sanitizeUser(strapi, authUser);
+
+		return {
+			jwt: strapi.plugins['users-permissions'].services.jwt.issue({
+				id: sanitizedUser.id,
+			}),
+			user: sanitizedUser,
+		};
+	},
 });

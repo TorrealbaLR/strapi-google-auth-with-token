@@ -1,5 +1,5 @@
 {
-  "version": "5.0.0",
+  "version": "5.0.1",
   "keywords": [],
   "type": "commonjs",
   "exports": {
@@ -56,7 +56,7 @@
     "kind": "plugin",
     "name": "strapi-google-auth-with-token",
     "displayName": "Strapi google auth with token",
-    "description": "Google auth with token helps you to easily create google authentication available for your users using Sign In With Google button. It uses the official google-auth-library library to execute the actions and verify the token. You can get it working in seconds \ud83e.\udef0"
+    "description": "Google auth with token helps you to easily create google authentication available for your users using Sign In With Google button. It uses the official google-auth-library library to execute the actions and verify the token. You can get it working in seconds."
   },
   "name": "strapi-google-auth-with-token",
   "description": "Google auth with token helps you to easily create google authentication available for your users with idToken. It uses the official google-auth-library library to execute the actions. You can get it working in seconds in your application. EASY!",
