@@ -38,13 +38,15 @@ yarn add strapi-google-auth-with-token
 module.exports = {
   'strapi-google-auth-with-token': {
     enabled: true,
-    fullNameField: 'fullName', // (Optional) This is the attribute name in Strapi user entity where you will save the user full name
-    firstNameField: 'firstName', // (Optional) This is the attribute name in Strapi user entity where you will save the user first name
-    lastNameField: 'lastName',  // (Optional) This is the attribute name in Strapi user entity where you will save the user last name
-    pictureField: 'profileImage', // (Optional) This is the attribute name in Strapi user entity where you will save the user Gmail picture
-    pictureFolderName: 'profiles', // (Optional) The name of the folder where user Gmail picture will be stored
-    // PS: You can use only some of them or none of them
-    // BTW: You need to create these attributes in the Strapi user entity if you provide them in this config
+    config: {
+        fullNameField: 'fullName', // (Optional) This is the attribute name in Strapi user entity where you will save the user full name
+        firstNameField: 'firstName', // (Optional) This is the attribute name in Strapi user entity where you will save the user first name
+        lastNameField: 'lastName',  // (Optional) This is the attribute name in Strapi user entity where you will save the user last name
+        pictureField: 'profileImage', // (Optional) This is the attribute name in Strapi user entity where you will save the user Gmail picture
+        pictureFolderName: 'profiles', // (Optional) The name of the folder where user Gmail picture will be stored
+        // PS: You can use only some of them or none of them
+        // BTW: You need to create these attributes in the Strapi user entity if you provide them in this config
+    }
   },
 };
 
@@ -52,13 +54,15 @@ module.exports = {
 export default () => ({
   "strapi-google-auth-with-token": {
     enabled: true,
-    fullNameField: 'fullName', // (Optional) This is the attribute name in Strapi user entity where you will save the user full name
-    firstNameField: 'firstName', // (Optional) This is the attribute name in Strapi user entity where you will save the user first name
-    lastNameField: 'lastName',  // (Optional) This is the attribute name in Strapi user entity where you will save the user last name
-    pictureField: 'profileImage', // (Optional) This is the attribute name in Strapi user entity where you will save the user Gmail picture
-    pictureFolderName: 'profiles', // (Optional) The name of the folder where user Gmail picture will be stored
-    // PS: You can use only some of them or none of them
-    // BTW: You need to create these attributes in the Strapi user entity if you provide them in this config
+    config: {
+        fullNameField: 'fullName', // (Optional) This is the attribute name in Strapi user entity where you will save the user full name
+        firstNameField: 'firstName', // (Optional) This is the attribute name in Strapi user entity where you will save the user first name
+        lastNameField: 'lastName',  // (Optional) This is the attribute name in Strapi user entity where you will save the user last name
+        pictureField: 'profileImage', // (Optional) This is the attribute name in Strapi user entity where you will save the user Gmail picture
+        pictureFolderName: 'profiles', // (Optional) The name of the folder where user Gmail picture will be stored
+        // PS: You can use only some of them or none of them
+        // BTW: You need to create these attributes in the Strapi user entity if you provide them in this config
+    }
   },
 });
 
