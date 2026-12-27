@@ -163,7 +163,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 							blocked: false,
 							role: AUTHENTICATED_ROLE_ID,
 							provider: 'google',
-							membertype: 1,
+							membertype: 1, //added membertype field to user
 
 							...addedFields,
 						} as any,
@@ -176,23 +176,23 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
 					// because the authUser is an array
 					authUser = [createdUser];
-
+					// Create a new album for the user
 					const newAlbum = await strapi.documents('api::album.album' as any).create({
-            data: {
-              description: createdUser.email,
-              isPrivate: false,
-            },
-          });
+						data: {
+							description: createdUser.email,
+							isPrivate: false,
+						},
+					});
+					// Attach the new album to the user
+					await attachAlbum(strapi, createdUser.documentId, newAlbum.documentId);
 
-          await attachAlbum(strapi, createdUser.documentId, newAlbum.documentId);
-
-
-          await strapi
-            .documents("plugin::users-permissions.user")
-            .update({
-              documentId: createdUser.documentId,
-              data: { last_active: new Date() } as any,
-            })
+					// Update the last_active field of the user
+					await strapi
+						.documents("plugin::users-permissions.user")
+						.update({
+							documentId: createdUser.documentId,
+							data: { last_active: new Date() } as any,
+						})
 
 				} catch (e) {
 					console.error(e);
@@ -201,6 +201,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 		}
 
 		const sanitizedUser = await sanitizeUser(strapi, authUser);
+
+		// change how to get the jwt token from the users-permissions plugin (v5)
+		// todo: add refresh token support to the users-permissions plugin and return it here as well
 
 		return {
 			jwt: await strapi.plugin('users-permissions').service('jwt').issue({
