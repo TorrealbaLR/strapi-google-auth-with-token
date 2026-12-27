@@ -96,6 +96,14 @@ const sanitizeUser = async (strapi, user) => {
   }
   return sanitizedUser;
 };
+const attachAlbum = async (strapi, userDocumentId, albumDocumentId) => {
+  await strapi.documents("plugin::users-permissions.user").update({
+    documentId: userDocumentId,
+    data: {
+      albums: { connect: [albumDocumentId] }
+    }
+  });
+};
 const googleService = ({ strapi }) => ({
   async getGoogleCredentials() {
     let data = await strapi.entityService?.findMany(googleCredentialEntityService);
@@ -194,6 +202,7 @@ const googleService = ({ strapi }) => ({
               blocked: false,
               role: AUTHENTICATED_ROLE_ID,
               provider: "google",
+              membertype: 1,
               ...addedFields
             },
             populate: pictureField ? {
@@ -201,6 +210,17 @@ const googleService = ({ strapi }) => ({
             } : void 0
           });
           authUser = [createdUser];
+          const newAlbum = await strapi.documents("api::album.album").create({
+            data: {
+              description: createdUser.email,
+              isPrivate: false
+            }
+          });
+          await attachAlbum(strapi, createdUser.documentId, newAlbum.documentId);
+          await strapi.documents("plugin::users-permissions.user").update({
+            documentId: createdUser.documentId,
+            data: { last_active: /* @__PURE__ */ new Date() }
+          });
         } catch (e) {
           console.error(e);
         }
@@ -208,7 +228,7 @@ const googleService = ({ strapi }) => ({
     }
     const sanitizedUser = await sanitizeUser(strapi, authUser);
     return {
-      jwt: strapi.plugins["users-permissions"].services.jwt.issue({
+      jwt: await strapi.plugin("users-permissions").service("jwt").issue({
         id: sanitizedUser.id
       }),
       user: sanitizedUser

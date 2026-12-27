@@ -26,7 +26,15 @@ export const sanitizeUser = async (strapi: Core.Strapi, user: any) => {
 
 	return sanitizedUser;
 };
-
+/*Add a function to attach an album to a user*/
+export const attachAlbum = async (strapi: Core.Strapi, userDocumentId: string, albumDocumentId: string) => {
+	await strapi.documents("plugin::users-permissions.user").update({
+		documentId: userDocumentId,
+		data: {
+			albums: { connect: [albumDocumentId] },
+		} as any,
+	});
+};
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
 	async getGoogleCredentials() {
 		let data = await strapi.entityService?.findMany(googleCredentialEntityService);
@@ -84,8 +92,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 			},
 			populate: pictureField
 				? {
-						[pictureField]: true,
-					}
+					[pictureField]: true,
+				}
 				: undefined,
 		});
 
@@ -155,17 +163,37 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 							blocked: false,
 							role: AUTHENTICATED_ROLE_ID,
 							provider: 'google',
+							membertype: 1,
+
 							...addedFields,
 						} as any,
 						populate: pictureField
 							? {
-									[pictureField]: true,
-								}
+								[pictureField]: true,
+							}
 							: undefined,
 					});
 
 					// because the authUser is an array
 					authUser = [createdUser];
+
+					const newAlbum = await strapi.documents('api::album.album' as any).create({
+            data: {
+              description: createdUser.email,
+              isPrivate: false,
+            },
+          });
+
+          await attachAlbum(strapi, createdUser.documentId, newAlbum.documentId);
+
+
+          await strapi
+            .documents("plugin::users-permissions.user")
+            .update({
+              documentId: createdUser.documentId,
+              data: { last_active: new Date() } as any,
+            })
+
 				} catch (e) {
 					console.error(e);
 				}
@@ -175,7 +203,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 		const sanitizedUser = await sanitizeUser(strapi, authUser);
 
 		return {
-			jwt: strapi.plugins['users-permissions'].services.jwt.issue({
+			jwt: await strapi.plugin('users-permissions').service('jwt').issue({
 				id: sanitizedUser.id,
 			}),
 			user: sanitizedUser,
