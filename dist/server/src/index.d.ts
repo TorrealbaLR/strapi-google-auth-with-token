@@ -48,6 +48,7 @@ declare const _default: {
             auth(body: {
                 token: string;
             }): Promise<{
+                refreshToken: any;
                 jwt: any;
                 user: any;
             }>;

@@ -19,6 +19,7 @@ declare const _default: ({ strapi }: {
     auth(body: {
         token: string;
     }): Promise<{
+        refreshToken: any;
         jwt: any;
         user: any;
     }>;

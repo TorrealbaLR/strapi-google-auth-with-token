@@ -204,6 +204,7 @@ const googleService = ({ strapi }) => ({
               role: AUTHENTICATED_ROLE_ID,
               provider: "google",
               membertype: 1,
+              //added membertype field to user
               ...addedFields
             },
             populate: pictureField ? {
