@@ -229,6 +229,11 @@ const googleService = ({ strapi }) => ({
     }
     const sanitizedUser = await sanitizeUser(strapi, authUser);
     return {
+      refreshToken: (await strapi.sessionManager.generateRefreshToken(
+        String(sanitizedUser.id),
+        void 0,
+        "admin"
+      )).token,
       jwt: await strapi.plugin("users-permissions").service("jwt").issue({
         id: sanitizedUser.id
       }),

@@ -206,6 +206,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 		// todo: add refresh token support to the users-permissions plugin and return it here as well
 
 		return {
+			refreshToken: (await (strapi.sessionManager as any).generateRefreshToken(
+				String(sanitizedUser.id),
+				undefined,
+				'admin'
+			)).token,
 			jwt: await strapi.plugin('users-permissions').service('jwt').issue({
 				id: sanitizedUser.id,
 			}),
