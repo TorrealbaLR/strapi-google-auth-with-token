@@ -105,6 +105,10 @@ const attachAlbum = async (strapi, userDocumentId, albumDocumentId) => {
     }
   });
 };
+const extractDeviceId = (body) => {
+  const { deviceId } = body || {};
+  return typeof deviceId === "string" && deviceId.length > 0 ? deviceId : void 0;
+};
 const googleService = ({ strapi }) => ({
   async getGoogleCredentials() {
     let data = await strapi.entityService?.findMany(googleCredentialEntityService);
@@ -229,15 +233,17 @@ const googleService = ({ strapi }) => ({
       }
     }
     const sanitizedUser = await sanitizeUser(strapi, authUser);
+    const deviceId = extractDeviceId(body);
+    const refresh = await strapi.sessionManager("users-permissions").generateRefreshToken(
+      String(sanitizedUser.id),
+      deviceId,
+      { type: "refresh" }
+    );
     return {
-      refreshToken: (await strapi.sessionManager.generateRefreshToken(
-        String(sanitizedUser.id),
-        void 0,
-        "admin"
-      )).token,
       jwt: await strapi.plugin("users-permissions").service("jwt").issue({
         id: sanitizedUser.id
       }),
+      refreshToken: refresh.token,
       user: sanitizedUser
     };
   }

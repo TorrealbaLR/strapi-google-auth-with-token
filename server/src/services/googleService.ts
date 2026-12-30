@@ -35,6 +35,11 @@ export const attachAlbum = async (strapi: Core.Strapi, userDocumentId: string, a
 		} as any,
 	});
 };
+
+const extractDeviceId = (body: { deviceId?: unknown } | undefined) => {
+	const { deviceId } = body || {};
+	return typeof deviceId === 'string' && deviceId.length > 0 ? deviceId : undefined;
+};
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
 	async getGoogleCredentials() {
 		let data = await strapi.entityService?.findMany(googleCredentialEntityService);
@@ -201,19 +206,19 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 		}
 
 		const sanitizedUser = await sanitizeUser(strapi, authUser);
+		const deviceId = extractDeviceId(body);
 
-		// change how to get the jwt token from the users-permissions plugin (v5)
-		// todo: add refresh token support to the users-permissions plugin and return it here as well
+		const refresh = await (strapi.sessionManager as any)('users-permissions').generateRefreshToken(
+			String(sanitizedUser.id),
+			deviceId,
+			{ type: 'refresh' }
+		);
 
 		return {
-			refreshToken: (await (strapi.sessionManager as any).generateRefreshToken(
-				String(sanitizedUser.id),
-				undefined,
-				'admin'
-			)).token,
 			jwt: await strapi.plugin('users-permissions').service('jwt').issue({
 				id: sanitizedUser.id,
 			}),
+			refreshToken: refresh.token,
 			user: sanitizedUser,
 		};
 	},
