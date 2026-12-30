@@ -46,7 +46,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 		return data;
 	},
 
-	async auth(body: { token: string }) {
+	async auth(body: { token: string; deviceId?: unknown }) {
 		if (!body || !body.token) {
 			throw new Error('token is required');
 		}

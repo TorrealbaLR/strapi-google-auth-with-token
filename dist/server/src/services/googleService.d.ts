@@ -18,9 +18,10 @@ declare const _default: ({ strapi }: {
     })[]>;
     auth(body: {
         token: string;
+        deviceId?: unknown;
     }): Promise<{
-        refreshToken: any;
         jwt: any;
+        refreshToken: any;
         user: any;
     }>;
 };
